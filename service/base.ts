@@ -152,6 +152,7 @@ const handleStream = (
   onWorkflowFinished?: IOnWorkflowFinished,
   onNodeStarted?: IOnNodeStarted,
   onNodeFinished?: IOnNodeFinished,
+  _perfT0?: number,
 ) => {
   if (!response.ok) { throw new Error('Network response was not ok') }
 
@@ -160,6 +161,11 @@ const handleStream = (
   let buffer = ''
   let bufferObj: Record<string, any>
   let isFirstMessage = true
+  let _perfFirstMsg = true
+  const _perf = (label: string) => {
+    if (_perfT0 !== undefined)
+    { console.log(`[perf] ${label}: ${(performance.now() - _perfT0).toFixed(0)}ms`) }
+  }
   function read() {
     let hasError = false
     reader?.read().then((result: any) => {
@@ -195,6 +201,7 @@ const handleStream = (
               return
             }
             if (bufferObj.event === 'message' || bufferObj.event === 'agent_message') {
+              if (_perfFirstMsg) { _perf('first message chunk'); _perfFirstMsg = false }
               // can not use format here. Because message is splited.
               onData(unicodeToChar(bufferObj.answer), isFirstMessage, {
                 conversationId: bufferObj.conversation_id,
@@ -210,21 +217,27 @@ const handleStream = (
               onFile?.(bufferObj as VisionFile)
             }
             else if (bufferObj.event === 'message_end') {
+              _perf('message_end')
               onMessageEnd?.(bufferObj as MessageEnd)
             }
             else if (bufferObj.event === 'message_replace') {
               onMessageReplace?.(bufferObj as MessageReplace)
             }
             else if (bufferObj.event === 'workflow_started') {
+              _perf('workflow_started')
               onWorkflowStarted?.(bufferObj as WorkflowStartedResponse)
             }
             else if (bufferObj.event === 'workflow_finished') {
               onWorkflowFinished?.(bufferObj as WorkflowFinishedResponse)
             }
             else if (bufferObj.event === 'node_started') {
+              const _ns = (bufferObj as NodeStartedResponse).data
+              console.log(`[perf] node_started  #${_ns.index} type="${_ns.node_type}" id=${_ns.node_id.slice(-6)}`)
               onNodeStarted?.(bufferObj as NodeStartedResponse)
             }
             else if (bufferObj.event === 'node_finished') {
+              const _nf = (bufferObj as NodeFinishedResponse).data
+              console.log(`[perf] node_finished #${_nf.index} type="${_nf.node_type}" id=${_nf.node_id.slice(-6)} elapsed=${_nf.elapsed_time?.toFixed(2)}s  |  total=${_perfT0 !== undefined ? `${(performance.now() - _perfT0).toFixed(0)}ms from fetch` : '?'}`)
               onNodeFinished?.(bufferObj as NodeFinishedResponse)
             }
           }
@@ -244,7 +257,7 @@ const handleStream = (
       if (!hasError) { read() }
     }).catch((e: any) => {
       if (e?.name !== 'AbortError')
-        onCompleted?.(true)
+      { onCompleted?.(true) }
     })
   }
   read()
@@ -395,8 +408,11 @@ export const ssePost = (
   getAbortController?.(abortController)
   options.signal = abortController.signal
 
+  const _perfT0 = performance.now()
+  console.log('[perf] fetch start')
   globalThis.fetch(urlWithPrefix, options)
     .then((res: any) => {
+      console.log(`[perf] response headers received: ${(performance.now() - _perfT0).toFixed(0)}ms`)
       if (!/^(2|3)\d{2}$/.test(res.status)) {
         // eslint-disable-next-line no-new
         new Promise(() => {
@@ -415,10 +431,10 @@ export const ssePost = (
         onData?.(str, isFirstMessage, moreInfo)
       }, () => {
         onCompleted?.()
-      }, onThought, onMessageEnd, onMessageReplace, onFile, onWorkflowStarted, onWorkflowFinished, onNodeStarted, onNodeFinished)
+      }, onThought, onMessageEnd, onMessageReplace, onFile, onWorkflowStarted, onWorkflowFinished, onNodeStarted, onNodeFinished, _perfT0)
     })
     .catch((e) => {
-      if (e?.name === 'AbortError') return
+      if (e?.name === 'AbortError') { return }
       Toast.notify({ type: 'error', message: e })
       onError?.(e)
     })

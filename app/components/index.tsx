@@ -46,7 +46,7 @@ const Main: FC<IMainProps> = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   useEffect(() => {
     if (localStorage.getItem('saphia-sidebar-collapsed') === 'true')
-      setIsSidebarCollapsed(true)
+    { setIsSidebarCollapsed(true) }
   }, [])
   const toggleSidebar = () => {
     const next = !isSidebarCollapsed
@@ -321,7 +321,7 @@ const Main: FC<IMainProps> = () => {
     let emptyRequiredInput = false
     promptConfig.prompt_variables.forEach((item) => {
       if (item.required && !currInputs[item.key])
-        emptyRequiredInput = true
+      { emptyRequiredInput = true }
     })
 
     if (emptyRequiredInput) {
@@ -371,6 +371,8 @@ const Main: FC<IMainProps> = () => {
   }
 
   const handleSend = async (message: string, files?: VisionFile[]) => {
+    const _perfSendT0 = performance.now()
+    console.log('[perf] send button clicked')
     if (isResponding) {
       notify({ type: 'info', message: t('app.errorMessage.waitForResponse') })
       return
@@ -441,12 +443,13 @@ const Main: FC<IMainProps> = () => {
     let tempNewConversationId = ''
 
     setRespondingTrue()
+    console.log(`[perf] sendChatMessage called: ${(performance.now() - _perfSendT0).toFixed(0)}ms after click`)
     sendChatMessage(data, {
       getAbortController: (abortController) => {
         setAbortController(abortController)
       },
       onData: (message: string, isFirstMessage: boolean, { conversationId: newConversationId, messageId, taskId }: any) => {
-        if (isStoppedRef.current) return
+        if (isStoppedRef.current) { return }
         if (!isAgentMode) {
           responseItem.content = responseItem.content + message
         }
@@ -463,7 +466,7 @@ const Main: FC<IMainProps> = () => {
 
         if (taskId) {
           setMessageTaskId(taskId)
-          if (isFirstMessage) console.log('[stop-debug] SSE task_id received:', taskId)
+          if (isFirstMessage) { console.log('[stop-debug] SSE task_id received:', taskId) }
         }
         // has switched to other conversation
         if (prevTempNewConversationId !== getCurrConversationId()) {
@@ -478,7 +481,7 @@ const Main: FC<IMainProps> = () => {
         })
       },
       async onCompleted(hasError?: boolean) {
-        if (isStoppedRef.current) return
+        if (isStoppedRef.current) { return }
         if (hasError) { return }
 
         if (getConversationIdChangeBecauseOfNew()) {
@@ -597,7 +600,7 @@ const Main: FC<IMainProps> = () => {
         ))
       },
       onError() {
-        if (isStoppedRef.current) return
+        if (isStoppedRef.current) { return }
         setRespondingFalse()
         // role back placeholder answer
         setChatList(produce(getChatList(), (draft) => {
